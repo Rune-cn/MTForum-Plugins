@@ -2,16 +2,6 @@
   "schemaVersion": 1,
   "plugins": [
     {
-      "id": "thread-history",
-      "name": "浏览历史",
-      "version": "1.0.0",
-      "versionCode": 1,
-      "description": "查看本机打开过的帖子，按时间倒序排列；点击打开，底部可清空。",
-      "script": "-- 浏览历史（thread-history）\n--\n-- 数据：ctx.api.history.*\n-- 动作：点击行 action(\"open\") 打开帖子；底部 action(\"clear\") 二次确认后清空。\n-- 说明：Lua 沙箱没有 os/date，所以时间由宿主在 visitedAtText 里预先格式化好。\n\nfunction screen(ctx)\n    local items = ctx.api.history.list()\n    local rows = {}\n    for _, item in ipairs(items) do\n        local title = item.title\n        if title == nil or title == \"\" then\n            title = \"#\" .. tostring(item.tid)\n        end\n        local subtitle = item.forum or \"\"\n        local visited = item.visitedAtText or \"\"\n        if visited ~= \"\" then\n            if subtitle ~= \"\" then\n                subtitle = subtitle .. \" · \" .. visited\n            else\n                subtitle = visited\n            end\n        end\n        table.insert(rows, {\n            id = tostring(item.tid),\n            title = title,\n            subtitle = subtitle,\n            actionId = \"open\",\n        })\n    end\n\n    local sections = {}\n    if #rows == 0 then\n        table.insert(sections, { kind = \"note\", text = \"还没有浏览记录。\" })\n    else\n        table.insert(sections, { kind = \"list\", rows = rows })\n    end\n    table.insert(sections, {\n        kind = \"actions\",\n        buttons = {\n            { id = \"clear\", label = \"清空浏览历史\", destructive = true },\n        },\n    })\n    return { title = \"浏览历史\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"open\" then\n        local tid = tonumber(data.rowId or \"\")\n        if tid == nil then\n            return\n        end\n        local title = \"\"\n        for _, item in ipairs(ctx.api.history.list()) do\n            if item.tid == tid then\n                title = item.title or \"\"\n                break\n            end\n        end\n        ctx.nav.openThread(tid, title)\n    elseif id == \"clear\" then\n        if ctx.confirm(\"确定清空全部浏览历史？\") then\n            ctx.api.history.clear()\n            ctx.toast(\"已清空浏览历史\")\n        end\n    end\nend\n",
-      "enabledByDefault": false,
-      "readme": "packages/thread-history/README.md"
-    },
-    {
       "id": "comment-filter",
       "name": "评论屏蔽",
       "version": "1.0.0",
@@ -32,24 +22,14 @@
       "readme": "packages/thread-cache/README.md"
     },
     {
-      "id": "auto-signin",
-      "name": "自动签到",
+      "id": "thread-history",
+      "name": "浏览历史",
       "version": "1.0.0",
       "versionCode": 1,
-      "description": "每次启动调用一次签到；站点返回「已签到」时自动跳过。",
-      "script": "{\"result\":\"-- SPDX-License-Identifier: GPL-3.0-only\\n-- 自动签到插件：每次启动调用一次；站点对「今天已签到」返回 CDATA 文案，脚本据此跳过。\\n\\nlocal function signIn(ctx)\\n  local logged = false\\n  pcall(function() logged = ctx.forum.isLoggedIn() end)\\n  if not logged then\\n    ctx.log(\\\"未登录，跳过自动签到\\\")\\n    return\\n  end\\n  local ok, result = pcall(function() return ctx.forum.signIn() end)\\n  if not ok or result == nil then\\n    ctx.log(\\\"签到调用失败: \\\" .. tostring(result))\\n    return\\n  end\\n  local message = tostring(result.message or \\\"\\\")\\n  ctx.log(\\\"签到返回: \\\" .. message)\\n  if string.find(message, \\\"已签到\\\") ~= nil then\\n    return\\n  end\\n  if result.ok then\\n    ctx.toast(message)\\n  end\\nend\\n\\nfunction main(ctx)\\n  signIn(ctx)\\nend\\n\\nfunction onAppStart(ctx)\\n  signIn(ctx)\\nend\"}",
+      "description": "查看本机打开过的帖子，按时间倒序排列；点击打开，底部可清空。",
+      "script": "-- 浏览历史（thread-history）\n--\n-- 数据：ctx.api.history.*\n-- 动作：点击行 action(\"open\") 打开帖子；底部 action(\"clear\") 二次确认后清空。\n-- 说明：Lua 沙箱没有 os/date，所以时间由宿主在 visitedAtText 里预先格式化好。\n\nfunction screen(ctx)\n    local items = ctx.api.history.list()\n    local rows = {}\n    for _, item in ipairs(items) do\n        local title = item.title\n        if title == nil or title == \"\" then\n            title = \"#\" .. tostring(item.tid)\n        end\n        local subtitle = item.forum or \"\"\n        local visited = item.visitedAtText or \"\"\n        if visited ~= \"\" then\n            if subtitle ~= \"\" then\n                subtitle = subtitle .. \" · \" .. visited\n            else\n                subtitle = visited\n            end\n        end\n        table.insert(rows, {\n            id = tostring(item.tid),\n            title = title,\n            subtitle = subtitle,\n            actionId = \"open\",\n        })\n    end\n\n    local sections = {}\n    if #rows == 0 then\n        table.insert(sections, { kind = \"note\", text = \"还没有浏览记录。\" })\n    else\n        table.insert(sections, { kind = \"list\", rows = rows })\n    end\n    table.insert(sections, {\n        kind = \"actions\",\n        buttons = {\n            { id = \"clear\", label = \"清空浏览历史\", destructive = true },\n        },\n    })\n    return { title = \"浏览历史\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"open\" then\n        local tid = tonumber(data.rowId or \"\")\n        if tid == nil then\n            return\n        end\n        local title = \"\"\n        for _, item in ipairs(ctx.api.history.list()) do\n            if item.tid == tid then\n                title = item.title or \"\"\n                break\n            end\n        end\n        ctx.nav.openThread(tid, title)\n    elseif id == \"clear\" then\n        if ctx.confirm(\"确定清空全部浏览历史？\") then\n            ctx.api.history.clear()\n            ctx.toast(\"已清空浏览历史\")\n        end\n    end\nend\n",
       "enabledByDefault": false,
-      "readme": "packages/auto-signin/README.md"
-    },
-    {
-      "id": "image-host-upload",
-      "name": "图床上传",
-      "version": "1.0.0",
-      "versionCode": 1,
-      "description": "把插件存储里的 base64 图片上传到 MT 图床并保存 BBCode。",
-      "script": "{\"result\":\"-- SPDX-License-Identifier: GPL-3.0-only\\n-- MT 图床上传：从插件存储读取 base64 图片，上传后把 BBCode 存回 lastBBCode。\\n\\nfunction main(ctx)\\n  local base64 = ctx.storage.get(\\\"pendingImageBase64\\\")\\n  if base64 == nil or base64 == \\\"\\\" then\\n    ctx.toast(\\\"没有待上传的图片（pendingImageBase64 为空）\\\")\\n    return\\n  end\\n  local ok, result = pcall(function()\\n    return ctx.imageHost.uploadBase64(base64, \\\"plugin-image.png\\\")\\n  end)\\n  if not ok or result == nil then\\n    ctx.log(\\\"上传调用失败: \\\" .. tostring(result))\\n    return\\n  end\\n  if not result.ok then\\n    ctx.log(\\\"上传失败: \\\" .. tostring(result.message))\\n    ctx.toast(\\\"上传失败: \\\" .. tostring(result.message))\\n    return\\n  end\\n  ctx.storage.set(\\\"lastBBCode\\\", result.bbcode)\\n  ctx.storage.set(\\\"pendingImageBase64\\\", \\\"\\\")\\n  ctx.toast(\\\"已上传，BBCode 已保存到 lastBBCode\\\")\\n  ctx.log(\\\"BBCode: \\\" .. tostring(result.bbcode))\\nend\"}",
-      "enabledByDefault": false,
-      "readme": "packages/image-host-upload/README.md"
+      "readme": "packages/thread-history/README.md"
     }
   ]
 }
