@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "comment-filter",
+      "name": "评论屏蔽",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "用关键词或正则隐藏不想看的楼层，规则只存在本机；可逐条启停与删除。",
+      "script": "plugin.lua",
+      "enabledByDefault": false
+    }
+  ]
+}
