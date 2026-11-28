@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "thread-cache",
+      "name": "帖子缓存",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "查看与清空本机帖子缓存，控制缓存开关。",
+      "script": "plugin.lua",
+      "enabledByDefault": false
+    }
+  ]
+}
