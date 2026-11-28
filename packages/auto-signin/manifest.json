@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "auto-signin",
+      "name": "自动签到",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "每次启动调用一次签到；站点返回「已签到」时自动跳过。",
+      "script": "plugin.lua",
+      "enabledByDefault": false
+    }
+  ]
+}
