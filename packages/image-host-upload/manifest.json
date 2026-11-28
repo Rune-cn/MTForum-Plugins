@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "image-host-upload",
+      "name": "图床上传",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "把插件存储里的 base64 图片上传到 MT 图床并保存 BBCode。",
+      "script": "plugin.lua",
+      "enabledByDefault": false
+    }
+  ]
+}
