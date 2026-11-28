@@ -32,6 +32,19 @@
       "readme": "packages/image-host-upload/README.md"
     },
     {
+      "id": "mcp-server",
+      "name": "MCP 服务",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "本机回环只读 MCP 服务器：查看运行状态、开关、端口与工具清单。",
+      "script": "-- MCP 服务（mcp-server）\n--\n-- 数据/控制：ctx.api.mcp.*（需要 ui 权限）\n-- 动作：\n--   toggle    行内开关（key = enabled）；点行体也走 toggle，会按当前状态取反\n--   savePort  表单里的端口 + 「保存端口」按钮\n--\n-- 服务本身由宿主控制：插件只写偏好，socket 生命周期属于 McpServerController。\n\nlocal DEFAULT_PORT = 8765\n\nlocal function statusText(status)\n    if not status.enabled then\n        return \"已关闭。打开后只监听 127.0.0.1，本机任何应用都能读取这些工具。\"\n    end\n    if status.running then\n        return \"运行中 · http://127.0.0.1:\" .. tostring(status.port) .. \"/mcp\"\n    end\n    if status.message ~= nil and status.message ~= \"\" then\n        return \"已开启但没能监听：\" .. status.message .. \"（换个端口试试）\"\n    end\n    return \"正在启动 · 端口 \" .. tostring(status.port)\nend\n\nlocal function toolsText(tools)\n    if #tools == 0 then\n        return \"工具清单为空。\"\n    end\n    local lines = {}\n    for _, tool in ipairs(tools) do\n        table.insert(lines, \"• \" .. tool.name .. \" — \" .. tool.description)\n    end\n    return \"只读工具（共 \" .. tostring(#tools) .. \" 个）：\\n\" .. table.concat(lines, \"\\n\")\nend\n\nfunction screen(ctx)\n    local status = ctx.api.mcp.status()\n    local tools = ctx.api.mcp.tools()\n\n    return {\n        title = \"MCP 服务\",\n        sections = {\n            {\n                kind = \"text\",\n                text = statusText(status),\n            },\n            {\n                kind = \"list\",\n                rows = {\n                    {\n                        id = \"enabled\",\n                        title = \"启用 MCP 服务\",\n                        subtitle = \"只读、无鉴权、只绑本机回环（127.0.0.1）\",\n                        toggle = { key = \"enabled\", value = status.enabled },\n                        actionId = \"toggle\",\n                    },\n                },\n            },\n            {\n                kind = \"form\",\n                fields = {\n                    {\n                        key = \"port\",\n                        label = \"端口（1024–65535）\",\n                        value = tostring(status.port),\n                        placeholder = tostring(DEFAULT_PORT),\n                    },\n                },\n            },\n            {\n                kind = \"actions\",\n                buttons = {\n                    { id = \"savePort\", label = \"保存端口\", primary = true },\n                },\n            },\n            {\n                kind = \"note\",\n                text = \"改端口后宿主会重新监听；端口被占用时状态行会给出原因。\\n\" ..\n                    \"按规则 38：服务只读，不提供发帖、回复、私信或改设置。\",\n            },\n            {\n                kind = \"note\",\n                text = toolsText(tools),\n            },\n        },\n    }\nend\n\nfunction action(ctx, id, data)\n    if id == \"toggle\" then\n        local want\n        if data.value == nil then\n            -- 点行体（数据里没有 value）：按当前状态取反，而不是默认关。\n            want = not ctx.api.mcp.status().enabled\n        else\n            want = data.value == true\n        end\n        ctx.api.mcp.setEnabled(want)\n        ctx.toast(want and \"已开启 MCP 服务\" or \"已关闭 MCP 服务\")\n    elseif id == \"savePort\" then\n        local port = tonumber(data.port or \"\")\n        if port == nil then\n            ctx.toast(\"端口必须是数字\")\n            return\n        end\n        if ctx.api.mcp.setPort(port) then\n            ctx.toast(\"端口已保存：\" .. tostring(port))\n        else\n            ctx.toast(\"端口不合法（1024–65535）\")\n        end\n    end\nend\n",
+      "enabledByDefault": false,
+      "permissions": [
+        "ui"
+      ],
+      "readme": "packages/mcp-server/README.md"
+    },
+    {
       "id": "thread-cache",
       "name": "帖子缓存",
       "version": "1.0.0",
