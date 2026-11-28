@@ -5,16 +5,16 @@
       "id": "auto-signin",
       "name": "自动签到",
       "version": "1.0.0",
-      "description": "启动时自动签到；当天已签则跳过。",
-      "script": "auto-signin.js",
+      "description": "每次启动调用一次签到；站点返回「已签到」时自动跳过。",
+      "script": "auto-signin.lua",
       "enabledByDefault": false
     },
     {
       "id": "image-host-upload",
       "name": "图床上传",
       "version": "1.0.0",
-      "description": "把插件存储里的图片上传到 MT 图床并保存 BBCode。",
-      "script": "image-host.js",
+      "description": "把插件存储里的 base64 图片上传到 MT 图床并保存 BBCode。",
+      "script": "image-host.lua",
       "enabledByDefault": false
     }
   ]
