@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "mcp-server",
+      "name": "MCP 服务",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "本机回环只读 MCP 服务器：查看运行状态、开关、端口与工具清单。",
+      "script": "plugin.lua",
+      "enabledByDefault": false,
+      "permissions": [
+        "ui"
+      ]
+    }
+  ]
+}
