@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "auto-signin",
+      "name": "自动签到",
+      "version": "1.0.0",
+      "description": "启动时自动签到；当天已签则跳过。",
+      "script": "auto-signin.js",
+      "enabledByDefault": false
+    },
+    {
+      "id": "image-host-upload",
+      "name": "图床上传",
+      "version": "1.0.0",
+      "description": "把插件存储里的图片上传到 MT 图床并保存 BBCode。",
+      "script": "image-host.js",
+      "enabledByDefault": false
+    }
+  ]
+}
