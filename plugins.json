@@ -2,20 +2,54 @@
   "schemaVersion": 1,
   "plugins": [
     {
+      "id": "thread-history",
+      "name": "浏览历史",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "查看本机打开过的帖子，按时间倒序排列；点击打开，底部可清空。",
+      "script": "-- 浏览历史（thread-history）\n--\n-- 数据：ctx.api.history.*\n-- 动作：点击行 action(\"open\") 打开帖子；底部 action(\"clear\") 二次确认后清空。\n-- 说明：Lua 沙箱没有 os/date，所以时间由宿主在 visitedAtText 里预先格式化好。\n\nfunction screen(ctx)\n    local items = ctx.api.history.list()\n    local rows = {}\n    for _, item in ipairs(items) do\n        local title = item.title\n        if title == nil or title == \"\" then\n            title = \"#\" .. tostring(item.tid)\n        end\n        local subtitle = item.forum or \"\"\n        local visited = item.visitedAtText or \"\"\n        if visited ~= \"\" then\n            if subtitle ~= \"\" then\n                subtitle = subtitle .. \" · \" .. visited\n            else\n                subtitle = visited\n            end\n        end\n        table.insert(rows, {\n            id = tostring(item.tid),\n            title = title,\n            subtitle = subtitle,\n            actionId = \"open\",\n        })\n    end\n\n    local sections = {}\n    if #rows == 0 then\n        table.insert(sections, { kind = \"note\", text = \"还没有浏览记录。\" })\n    else\n        table.insert(sections, { kind = \"list\", rows = rows })\n    end\n    table.insert(sections, {\n        kind = \"actions\",\n        buttons = {\n            { id = \"clear\", label = \"清空浏览历史\", destructive = true },\n        },\n    })\n    return { title = \"浏览历史\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"open\" then\n        local tid = tonumber(data.rowId or \"\")\n        if tid == nil then\n            return\n        end\n        local title = \"\"\n        for _, item in ipairs(ctx.api.history.list()) do\n            if item.tid == tid then\n                title = item.title or \"\"\n                break\n            end\n        end\n        ctx.nav.openThread(tid, title)\n    elseif id == \"clear\" then\n        if ctx.confirm(\"确定清空全部浏览历史？\") then\n            ctx.api.history.clear()\n            ctx.toast(\"已清空浏览历史\")\n        end\n    end\nend\n",
+      "enabledByDefault": false,
+      "readme": "packages/thread-history/README.md"
+    },
+    {
+      "id": "comment-filter",
+      "name": "评论屏蔽",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "用关键词或正则隐藏不想看的楼层，规则只存在本机；可逐条启停与删除。",
+      "script": "-- 评论屏蔽（comment-filter）\n--\n-- 数据：ctx.api.filter.*\n-- 动作：\n--   toggle  行内开关：key = master / filterOp / 规则 id，value = 新状态\n--   add     顶部表单（pattern / type）+ 新增按钮\n--   delete  点击规则行：二次确认后删除\n--\n-- 规则只存在本机，不联网。\n\nfunction screen(ctx)\n    local rules = ctx.api.filter.list()\n    local settings = ctx.api.filter.settings()\n\n    local sections = {}\n    table.insert(sections, {\n        kind = \"list\",\n        rows = {\n            {\n                id = \"master\",\n                title = \"屏蔽总开关\",\n                subtitle = \"关闭后所有规则都不生效\",\n                toggle = { key = \"master\", value = settings.master },\n            },\n            {\n                id = \"filterOp\",\n                title = \"也过滤楼主\",\n                subtitle = \"开启后连楼主一起过滤\",\n                toggle = { key = \"filterOp\", value = settings.filterOp },\n            },\n        },\n    })\n\n    if #rules == 0 then\n        table.insert(sections, { kind = \"note\", text = \"还没有规则。\" })\n    else\n        local rows = {}\n        for _, rule in ipairs(rules) do\n            local kindText = \"关键词\"\n            if rule.type == \"regex\" then\n                kindText = \"正则\"\n            end\n            local stateText = \"已停用\"\n            if rule.enabled then\n                stateText = \"已启用\"\n            end\n            table.insert(rows, {\n                id = rule.id,\n                title = rule.pattern,\n                subtitle = kindText .. \" · \" .. stateText,\n                toggle = { key = rule.id, value = rule.enabled },\n                actionId = \"delete\",\n                destructive = true,\n            })\n        end\n        table.insert(sections, { kind = \"list\", rows = rows })\n    end\n\n    table.insert(sections, {\n        kind = \"form\",\n        fields = {\n            { key = \"pattern\", label = \"规则内容\", placeholder = \"关键词或正则\" },\n            { key = \"type\", label = \"类型\", value = \"keyword\", placeholder = \"keyword / regex\" },\n        },\n    })\n    table.insert(sections, {\n        kind = \"actions\",\n        buttons = { { id = \"add\", label = \"新增规则\", primary = true } },\n    })\n\n    return { title = \"评论屏蔽\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"toggle\" then\n        local key = data.key\n        local value = data.value == true\n        if key == \"master\" then\n            ctx.api.filter.setMaster(value)\n        elseif key == \"filterOp\" then\n            ctx.api.filter.setFilterOp(value)\n        elseif key ~= nil and key ~= \"\" then\n            ctx.api.filter.setEnabled(key, value)\n        end\n    elseif id == \"add\" then\n        local pattern = data.pattern or \"\"\n        local ruleType = data.type or \"keyword\"\n        if pattern == \"\" then\n            ctx.toast(\"规则内容不能为空\")\n            return\n        end\n        local result = ctx.api.filter.add(pattern, ruleType)\n        if result.ok then\n            ctx.toast(\"已添加规则\")\n        else\n            ctx.toast(result.error or \"添加失败\")\n        end\n    elseif id == \"delete\" then\n        local ruleId = data.rowId or \"\"\n        if ruleId ~= \"\" and ctx.confirm(\"删除这条屏蔽规则？\") then\n            ctx.api.filter.remove(ruleId)\n            ctx.toast(\"已删除规则\")\n        end\n    end\nend\n",
+      "enabledByDefault": false,
+      "readme": "packages/comment-filter/README.md"
+    },
+    {
+      "id": "thread-cache",
+      "name": "帖子缓存",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "查看与清空本机帖子缓存，控制缓存开关。",
+      "script": "-- 帖子缓存（thread-cache）\n--\n-- 数据：ctx.api.cache.*\n-- 动作：toggle 打开/关闭缓存；clear 二次确认后清空。\n\nlocal function fmt_bytes(value)\n    local n = value or 0\n    if n >= 1048576 then\n        return string.format(\"%.1f MB\", n / 1048576)\n    end\n    if n >= 1024 then\n        return string.format(\"%.1f KB\", n / 1024)\n    end\n    return tostring(n) .. \" B\"\nend\n\nfunction screen(ctx)\n    local stats = ctx.api.cache.stats()\n    local sections = {}\n\n    table.insert(sections, {\n        kind = \"text\",\n        text = \"已缓存 \" .. tostring(stats.count) .. \" 条，占用 \" .. fmt_bytes(stats.bytes) .. \"。\",\n    })\n    table.insert(sections, {\n        kind = \"list\",\n        rows = {\n            {\n                id = \"enabled\",\n                title = \"启用帖子缓存\",\n                subtitle = \"关闭后既不写入也不读取缓存\",\n                toggle = { key = \"enabled\", value = stats.enabled },\n            },\n        },\n    })\n    table.insert(sections, { kind = \"note\", text = \"只在帖子加载失败时才会回退到缓存。\" })\n    table.insert(sections, {\n        kind = \"actions\",\n        buttons = { { id = \"clear\", label = \"清空缓存\", destructive = true } },\n    })\n\n    return { title = \"帖子缓存\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"toggle\" then\n        ctx.api.cache.setEnabled(data.value == true)\n    elseif id == \"clear\" then\n        if ctx.confirm(\"确定清空全部帖子缓存？\") then\n            ctx.api.cache.clear()\n            ctx.toast(\"已清空缓存\")\n        end\n    end\nend\n",
+      "enabledByDefault": false,
+      "readme": "packages/thread-cache/README.md"
+    },
+    {
       "id": "auto-signin",
       "name": "自动签到",
       "version": "1.0.0",
+      "versionCode": 1,
       "description": "每次启动调用一次签到；站点返回「已签到」时自动跳过。",
-      "script": "auto-signin.lua",
-      "enabledByDefault": false
+      "script": "{\"result\":\"-- SPDX-License-Identifier: GPL-3.0-only\\n-- 自动签到插件：每次启动调用一次；站点对「今天已签到」返回 CDATA 文案，脚本据此跳过。\\n\\nlocal function signIn(ctx)\\n  local logged = false\\n  pcall(function() logged = ctx.forum.isLoggedIn() end)\\n  if not logged then\\n    ctx.log(\\\"未登录，跳过自动签到\\\")\\n    return\\n  end\\n  local ok, result = pcall(function() return ctx.forum.signIn() end)\\n  if not ok or result == nil then\\n    ctx.log(\\\"签到调用失败: \\\" .. tostring(result))\\n    return\\n  end\\n  local message = tostring(result.message or \\\"\\\")\\n  ctx.log(\\\"签到返回: \\\" .. message)\\n  if string.find(message, \\\"已签到\\\") ~= nil then\\n    return\\n  end\\n  if result.ok then\\n    ctx.toast(message)\\n  end\\nend\\n\\nfunction main(ctx)\\n  signIn(ctx)\\nend\\n\\nfunction onAppStart(ctx)\\n  signIn(ctx)\\nend\"}",
+      "enabledByDefault": false,
+      "readme": "packages/auto-signin/README.md"
     },
     {
       "id": "image-host-upload",
       "name": "图床上传",
       "version": "1.0.0",
+      "versionCode": 1,
       "description": "把插件存储里的 base64 图片上传到 MT 图床并保存 BBCode。",
-      "script": "image-host.lua",
-      "enabledByDefault": false
+      "script": "{\"result\":\"-- SPDX-License-Identifier: GPL-3.0-only\\n-- MT 图床上传：从插件存储读取 base64 图片，上传后把 BBCode 存回 lastBBCode。\\n\\nfunction main(ctx)\\n  local base64 = ctx.storage.get(\\\"pendingImageBase64\\\")\\n  if base64 == nil or base64 == \\\"\\\" then\\n    ctx.toast(\\\"没有待上传的图片（pendingImageBase64 为空）\\\")\\n    return\\n  end\\n  local ok, result = pcall(function()\\n    return ctx.imageHost.uploadBase64(base64, \\\"plugin-image.png\\\")\\n  end)\\n  if not ok or result == nil then\\n    ctx.log(\\\"上传调用失败: \\\" .. tostring(result))\\n    return\\n  end\\n  if not result.ok then\\n    ctx.log(\\\"上传失败: \\\" .. tostring(result.message))\\n    ctx.toast(\\\"上传失败: \\\" .. tostring(result.message))\\n    return\\n  end\\n  ctx.storage.set(\\\"lastBBCode\\\", result.bbcode)\\n  ctx.storage.set(\\\"pendingImageBase64\\\", \\\"\\\")\\n  ctx.toast(\\\"已上传，BBCode 已保存到 lastBBCode\\\")\\n  ctx.log(\\\"BBCode: \\\" .. tostring(result.bbcode))\\nend\"}",
+      "enabledByDefault": false,
+      "readme": "packages/image-host-upload/README.md"
     }
   ]
 }
