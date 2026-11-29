@@ -12,6 +12,20 @@
       "readme": "packages/auto-signin/README.md"
     },
     {
+      "id": "board-manager",
+      "name": "板块管理",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "description": "调整首页宫格的板块顺序、隐藏/显示板块（本机设置，不动服务器）。",
+      "script": "-- 板块管理（board-manager）\n--\n-- 数据：ctx.api.boards.*（本机设置，不改服务器）\n-- 动作：行内 toggle 切换隐藏；点行体把该板块上移一位。\n\nlocal function rowsOf(list)\n    local rows = {}\n    for index, board in ipairs(list) do\n        local hidden = board.hidden == true\n        local status = \"第 \" .. tostring(index) .. \" 位\"\n        if hidden then\n            status = status .. \" · 已隐藏\"\n        end\n        table.insert(rows, {\n            id = tostring(board.fid),\n            title = board.name,\n            subtitle = status,\n            toggle = { key = \"hidden\", value = hidden },\n            actionId = \"moveUp\",\n        })\n    end\n    return rows\nend\n\nfunction screen(ctx)\n    local result = ctx.api.boards.list()\n    if result == nil or result.ok ~= true then\n        return {\n            title = \"板块管理\",\n            sections = {\n                { kind = \"note\", text = \"读取板块失败：\" .. tostring(result and result.message or \"未知原因\") },\n            },\n        }\n    end\n    local boards = result.boards or {}\n    local sections = {\n        { kind = \"note\", text = \"点一行把它上移一位；右侧开关控制是否在首页宫格显示。改动只在本机生效。\" },\n    }\n    if #boards == 0 then\n        table.insert(sections, { kind = \"note\", text = \"还没有拿到板块列表（先联网打开一次首页）。\" })\n    else\n        table.insert(sections, { kind = \"list\", rows = rowsOf(boards) })\n    end\n    return { title = \"板块管理\", sections = sections }\nend\n\nfunction action(ctx, id, data)\n    if id == \"toggle\" then\n        local fid = tonumber(data.rowId or \"\")\n        if fid == nil then\n            return\n        end\n        local hidden = data.value == true\n        if not ctx.api.boards.setHidden(fid, hidden) then\n            ctx.toast(\"保存失败\")\n        end\n    elseif id == \"moveUp\" then\n        local fid = tonumber(data.rowId or \"\")\n        if fid == nil then\n            return\n        end\n        local result = ctx.api.boards.list()\n        if result == nil or result.ok ~= true then\n            ctx.toast(\"读取板块失败\")\n            return\n        end\n        local position = nil\n        for index, board in ipairs(result.boards or {}) do\n            if board.fid == fid then\n                position = index\n            end\n        end\n        if position == nil or position <= 1 then\n            return\n        end\n        if not ctx.api.boards.move(fid, position - 2) then\n            ctx.toast(\"排序失败\")\n        end\n    end\nend\n",
+      "enabledByDefault": false,
+      "permissions": [
+        "ui",
+        "session"
+      ],
+      "readme": "packages/board-manager/README.md"
+    },
+    {
       "id": "comment-filter",
       "name": "评论屏蔽",
       "version": "1.0.0",
